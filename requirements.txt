@@ -1,0 +1,11 @@
+fastapi
+uvicorn[standard]
+python-multipart
+pydantic
+sqlmodel
+pypdf
+chromadb
+google-genai
+python-dotenv
+pytest
+httpx

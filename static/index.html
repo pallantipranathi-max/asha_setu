@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Asha Setu — Civic Welfare Scheme Eligibility Navigator</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header>
+    <h1>Asha Setu — Bridge of Hope</h1>
+    <p>Deterministic welfare scheme eligibility checks + page-cited official circular guidance</p>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>1. Check Your Scheme Eligibility</h2>
+      <form id="check-form">
+        <div class="grid">
+          <label>
+            Age (Years)
+            <input type="number" id="age" value="20" min="0" max="120" required />
+          </label>
+          <label>
+            Annual Family Income (INR)
+            <input type="number" id="income" value="150000" min="0" required />
+          </label>
+          <label>
+            Occupation
+            <select id="occupation">
+              <option value="student">Student</option>
+              <option value="farmer">Farmer</option>
+              <option value="worker">Worker</option>
+              <option value="senior_citizen">Senior Citizen</option>
+              <option value="other">Other</option>
+            </select>
+          </label>
+          <label>
+            State
+            <input type="text" id="state" value="Telangana" required />
+          </label>
+        </div>
+
+        <label style="margin-top: 0.9rem;">
+          Your Question
+          <textarea id="question" rows="2" required>Which scholarships or health schemes do I qualify for and what documents do I need?</textarea>
+        </label>
+
+        <button type="submit">Check Eligibility</button>
+      </form>
+    </section>
+
+    <section class="card" id="results-card" style="display: none;">
+      <h2>2. Eligibility Results &amp; Grounded Guidance</h2>
+      <p id="ai-answer"></p>
+      <p id="citations" class="muted"></p>
+      <div id="schemes-list"></div>
+    </section>
+
+    <section class="card">
+      <details>
+        <summary style="cursor: pointer; font-weight: 600; color: #0f5c4c;">
+          Admin / NGO Volunteer: Index a New Official Government Circular (PDF)
+        </summary>
+        <p class="muted" style="margin-top: 0.6rem;">
+          Core Telangana &amp; Central welfare circulars are already pre-loaded. Use this only to add new G.O. circulars.
+        </p>
+        <form id="upload-form">
+          <input type="file" id="pdf-file" accept=".pdf" required />
+          <button type="submit">Index PDF Circular</button>
+        </form>
+        <p id="upload-status" class="muted"></p>
+      </details>
+    </section>
+  </main>
+
+
+  <script>
+    document.getElementById("upload-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const fileInput = document.getElementById("pdf-file");
+      const statusEl = document.getElementById("upload-status");
+      if (!fileInput.files.length) return;
+
+      statusEl.textContent = "Indexing PDF circular...";
+      const formData = new FormData();
+      formData.append("file", fileInput.files[0]);
+
+      const res = await fetch("/upload-scheme", { method: "POST", body: formData });
+      const data = await res.json();
+      statusEl.textContent = res.ok ? data.message : (data.detail || "Upload failed.");
+    });
+
+    document.getElementById("check-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const payload = {
+        age: Number(document.getElementById("age").value),
+        annual_income_inr: Number(document.getElementById("income").value),
+        occupation: document.getElementById("occupation").value,
+        state: document.getElementById("state").value,
+        question: document.getElementById("question").value,
+      };
+
+      const res = await fetch("/check-eligibility", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+
+      document.getElementById("results-card").style.display = "block";
+      document.getElementById("ai-answer").textContent = data.answer;
+      document.getElementById("citations").textContent = data.citations.length
+        ? "Citations: " + data.citations.join(" | ")
+        : "Citations: Deterministic rule engine (no PDF circular uploaded yet)";
+
+      const listEl = document.getElementById("schemes-list");
+      listEl.innerHTML = "";
+      data.matched_schemes.forEach((s) => {
+        const div = document.createElement("div");
+        div.className = "scheme-item";
+        div.innerHTML = `
+          <span class="badge ${s.eligible ? "eligible" : "not-eligible"}">
+            ${s.eligible ? "ELIGIBLE" : "NOT ELIGIBLE"}
+          </span>
+          <div><strong>${s.scheme_name}</strong></div>
+          <div class="muted">${s.reason}</div>
+          <div class="muted" style="margin-top:0.35rem;"><strong>Documents:</strong> ${s.required_documents.join(", ")}</div>
+        `;
+        listEl.appendChild(div);
+      });
+    });
+  </script>
+</body>
+</html>
